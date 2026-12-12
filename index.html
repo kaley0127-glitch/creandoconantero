@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScratchKids - Aventura de Bloques para Primaria</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-display: 'Fredoka', sans-serif;
+            --font-body: 'Nunito', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background-color: #f0f4f8;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: var(--font-display);
+        }
+
+        /* Estilo de bloques tipo Scratch (Rompecabezas) */
+        .scratch-block {
+            position: relative;
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: white;
+            font-weight: 700;
+            font-size: 0.92rem;
+            box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+            cursor: pointer;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .scratch-block:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .scratch-block:active {
+            transform: translateY(1px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        /* Muesca superior e inferior estilo rompecabezas en el área de trabajo */
+        .workspace-block {
+            position: relative;
+            margin-bottom: 4px;
+            border-radius: 8px;
+            border-left: 5px solid rgba(255, 255, 255, 0.35);
+        }
+
+        .workspace-block::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 20px;
+            width: 24px;
+            height: 6px;
+            background: inherit;
+            border-bottom-left-radius: 4px;
+            border-bottom-right-radius: 4px;
+            z-index: 5;
+        }
+
+        .workspace-block.hat-block {
+            border-top-left-radius: 22px;
+            border-top-right-radius: 22px;
+            padding-top: 13px;
+        }
+
+        .workspace-block.active-executing {
+            outline: 3px solid #fde047;
+            box-shadow: 0 0 16px rgba(250, 204, 21, 0.85);
+            transform: scale(1.02);
+            z-index: 10;
+        }
+
+        /* Colores oficiales estilo Scratch */
+        .cat-events { background-color: #ffab19; border-color: #cf8b17; }
+        .cat-motion { background-color: #4c97ff; border-color: #3373cc; }
+        .cat-looks  { background-color: #9966ff; border-color: #774dcb; }
+        .cat-control{ background-color: #ffbf00; border-color: #cc9900; color: #3b2800; }
+        .cat-sound  { background-color: #cf63cf; border-color: #a63fa6; }
+
+        /* Patrón de cuadrícula suave en el área de scripts */
+        .workspace-grid {
+            background-color: #f8fafc;
+            background-image: radial-gradient(#cbd5e1 1.3px, transparent 1.3px);
+            background-size: 20px 20px;
+        }
+
+        /* Burbuja de diálogo del personaje */
+        .speech-bubble {
+            position: absolute;
+            background: white;
+            border: 3px solid #334155;
+            border-radius: 18px;
+            padding: 6px 14px;
+            font-family: var(--font-display);
+            font-weight: 700;
+            color: #1e293b;
+            font-size: 0.95rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+            white-space: nowrap;
+            z-index: 20;
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 24px;
+            border-width: 10px 10px 0 0;
+            border-style: solid;
+            border-color: #334155 transparent transparent transparent;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.4); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Animación suave del personaje al caminar */
+        @keyframes waddle {
+            0%, 100% { transform: rotate(-4deg) translateY(0px); }
+            50% { transform: rotate(4deg) translateY(-4px); }
+        }
+        .walking-anim {
+            animation: waddle 0.28s infinite ease-in-out;
+        }
+
+        /* Barra de desplazamiento amigable */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- MODAL DE BIENVENIDA PARA EL ESTUDIANTE -->
+    <div id="welcomeModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-4 border-amber-400 text-center transform transition-all">
+            <div class="w-20 h-20 mx-auto mb-3 bg-amber-100 rounded-full flex items-center justify-center border-2 border-amber-300 shadow-inner">
+                <!-- Mini SVG Gatito -->
+                <svg viewBox="0 0 100 100" class="w-16 h-16">
+                    <polygon points="18,42 26,12 46,30" fill="#ff9f1c" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>
+                    <polygon points="82,42 74,12 54,30" fill="#ff9f1c" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="56" rx="36" ry="30" fill="#ff9f1c" stroke="#334155" stroke-width="3"/>
+                    <ellipse cx="50" cy="64" rx="26" ry="18" fill="#ffffff"/>
+                    <circle cx="37" cy="48" r="6" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+                    <circle cx="63" cy="48" r="6" fill="#ffffff" stroke="#334155" stroke-width="2.5"/>
+                    <circle cx="38" cy="48" r="2.8" fill="#1e293b"/>
+                    <circle cx="62" cy="48" r="2.8" fill="#1e293b"/>
+                    <polygon points="46,58 54,58 50,63" fill="#ec4899"/>
+                    <path d="M 40 67 Q 50 76 60 67" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">¡Hola, Pequeño Programador!</h1>
+            <p class="text-slate-600 text-sm sm:text-base mb-5">
+                Bienvenido a <strong>ScratchKids</strong>. Une bloques de colores para dar vida a tus personajes y superar divertidas misiones.
+            </p>
+            <div class="mb-5 text-left">
+                <label for="studentNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">¿Cómo te llamas? (Opcional)</label>
+                <input id="studentNameInput" type="text" maxlength="22" placeholder="Ej. Sofía, Mateo, Camila..." 
+                    class="w-full px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-blue-500 focus:outline-none text-lg font-bold text-slate-700 bg-slate-50">
+            </div>
+            <button onclick="startApp()" class="w-full py-3.5 px-6 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-display font-bold text-lg rounded-2xl shadow-lg shadow-emerald-500/30 transition transform active:scale-95">
+                🚀 ¡Empezar a Programar!
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE CELEBRACIÓN AL COMPLETAR MISIÓN -->
+    <div id="victoryModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-4 border-emerald-400 text-center">
+            <div class="text-5xl mb-2">🏆🎉</div>
+            <h2 id="victoryTitle" class="text-2xl sm:text-3xl font-bold text-emerald-600 mb-2">¡Misión Cumplida!</h2>
+            <p id="victoryMessage" class="text-slate-600 text-base mb-6 font-semibold">
+                ¡Increíble trabajo! Tu algoritmo funcionó a la perfección.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="closeVictoryModal()" class="px-5 py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold transition">
+                    Seguir Jugando Aquí
+                </button>
+                <button id="nextMissionBtn" onclick="goToNextMission()" class="px-6 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold shadow-md transition">
+                    Siguiente Misión ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BARRA SUPERIOR DE NAVEGACIÓN Y MISIONES -->
+    <header class="bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-500 text-white shadow-md px-3 sm:px-6 py-2.5">
+        <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo e Identidad -->
+            <div class="flex items-center gap-2.5">
+                <div class="bg-amber-400 text-slate-900 font-display font-extrabold px-3 py-1 rounded-xl text-lg sm:text-xl shadow-sm tracking-tight flex items-center gap-1.5">
+                    <span>🐱</span> ScratchKids
+                </div>
+                <span id="studentGreeting" class="hidden md:inline-block bg-white/20 px-3 py-1 rounded-full text-sm font-bold">
+                    3.º Primaria • Laboratorio Creativo
+                </span>
+            </div>
+
+            <!-- Selector de Misiones Didácticas -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center bg-indigo-900/40 rounded-2xl p-1 border border-white/20">
+                    <span class="text-xs font-extrabold uppercase px-2.5 text-amber-300">🎯 Retos:</span>
+                    <select id="missionSelect" onchange="selectMission(this.value)" 
+                        class="bg-white text-slate-800 font-bold text-xs sm:text-sm rounded-xl px-3 py-1.5 focus:outline-none cursor-pointer">
+                        <option value="free">🎨 Modo Libre (Crea tu juego)</option>
+                        <option value="1">⭐ Misión 1: El Saludo Explorador</option>
+                        <option value="2">🌳 Misión 2: Paseo hasta el Árbol</option>
+                        <option value="3">🦘 Misión 3: ¡Salto Gigante!</option>
+                        <option value="4">💃 Misión 4: Danza con Repeticiones</option>
+                        <option value="5">🚀 Misión 5: Gran Show Mágico</option>
+                    </select>
+                </div>
+
+                <button onclick="openWelcomeModal()" title="Cambiar nombre" class="bg-white/15 hover:bg-white/25 p-2 rounded-xl text-sm font-bold transition">
+                    👤
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- BANNER DE INSTRUCCIONES DE LA MISIÓN ACTIVA -->
+    <div id="missionBanner" class="bg-amber-50 border-b-2 border-amber-200 px-4 py-2.5 transition-all">
+        <div class="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <span id="missionBadge" class="bg-amber-400 text-slate-900 font-display font-bold text-xs px-3 py-1 rounded-full uppercase shrink-0">
+                    Modo Libre
+                </span>
+                <p id="missionDescription" class="text-sm sm:text-base font-bold text-slate-700">
+                    ¡Explora todos los bloques! Haz clic en los bloques del centro para añadirlos a tu programa y pulsa la bandera verde 🚩.
+                </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <button id="hintBtn" onclick="toggleHint()" class="hidden text-xs font-extrabold bg-amber-200 hover:bg-amber-300 text-amber-900 px-3 py-1.5 rounded-xl transition">
+                    💡 Ver Pista
+                </button>
+                <div id="missionStars" class="flex items-center gap-1 text-lg" title="Progreso de misiones">
+                    <span id="star-1" class="opacity-30">⭐</span>
+                    <span id="star-2" class="opacity-30">⭐</span>
+                    <span id="star-3" class="opacity-30">⭐</span>
+                    <span id="star-4" class="opacity-30">⭐</span>
+                    <span id="star-5" class="opacity-30">⭐</span>
+                </div>
+            </div>
+        </div>
+        <!-- Pista desplegable -->
+        <div id="missionHintBox" class="hidden max-w-[1440px] mx-auto mt-2 bg-white border border-amber-300 rounded-xl px-4 py-2 text-xs sm:text-sm text-amber-900 font-semibold">
+            💡 <strong>Pista:</strong> <span id="missionHintText"></span>
+        </div>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL DIVIDIDO EN 3 PANELES (ESTILO SCRATCH) -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto p-2.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+
+        <!-- =========================================================
+             PANEL 1 (IZQUIERDA): ESCENARIO Y PERSONAJES (4 COLUMNAS)
+             ========================================================= -->
+        <section class="lg:col-span-4 flex flex-col gap-3 bg-white rounded-3xl p-3 shadow-md border-2 border-slate-200">
+            
+            <!-- Controles Superiores: Bandera Verde, Stop y Coordenadas -->
+            <div class="flex items-center justify-between bg-slate-100 px-3 py-2 rounded-2xl border border-slate-200">
+                <div class="flex items-center gap-2">
+                    <button id="runBtn" onclick="runProgram('flag')" 
+                        class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-display font-bold px-3.5 py-1.5 rounded-xl shadow-sm transition cursor-pointer">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M4 2v20h2v-8h12l-2-5 2-5H6V2H4z"/></svg>
+                        <span>Ejecutar</span>
+                    </button>
+                    <button id="stopBtn" onclick="stopProgram(true)" 
+                        class="flex items-center gap-1 bg-rose-500 hover:bg-rose-600 active:scale-95 text-white font-display font-bold px-3 py-1.5 rounded-xl shadow-sm transition cursor-pointer" title="Detener y volver al inicio">
+                        <span class="w-3.5 h-3.5 bg-white rounded-xs inline-block"></span>
+                        <span class="hidden sm:inline">Detener</span>
+                    </button>
+                </div>
+
+                <!-- Coordenadas X / Y en tiempo real -->
+                <div class="flex items-center gap-2 text-xs font-extrabold text-slate-600 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200">
+                    <span>X: <span id="coordX" class="text-blue-600">0</span></span>
+                    <span class="text-slate-300">|</span>
+                    <span>Y: <span id="coordY" class="text-blue-600">0</span></span>
+                </div>
+            </div>
+
+            <!-- LIENZO INTERACTIVO (ESCENARIO VISUAL SVG) -->
+            <div id="stageContainer" class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border-4 border-slate-300 shadow-inner bg-sky-200">
+                
+                <!-- Escenario 1: Pradera Soleada (Por defecto, inspirado en la imagen) -->
+                <svg id="bg-meadow" viewBox="0 0 400 300" class="w-full h-full object-cover">
+                    <!-- Cielo -->
+                    <defs>
+                        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#7dd3fc"/>
+                            <stop offset="100%" stop-color="#bae6fd"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="400" height="300" fill="url(#skyGrad)"/>
+                    <!-- Sol amigable -->
+                    <circle cx="52" cy="48" r="24" fill="#fde047" opacity="0.9"/>
+                    <!-- Nubes -->
+                    <g fill="#ffffff" opacity="0.85">
+                        <circle cx="150" cy="45" r="14"/><circle cx="168" cy="42" r="18"/><circle cx="186" cy="47" r="13"/>
+                        <circle cx="300" cy="55" r="12"/><circle cx="315" cy="52" r="15"/><circle cx="330" cy="56" r="11"/>
+                    </g>
+                    <!-- Colinas lejanas -->
+                    <path d="M0,210 Q100,175 210,205 T400,195 L400,300 L0,300 Z" fill="#86efac"/>
+                    <!-- Césped principal -->
+                    <rect x="0" y="205" width="400" height="95" fill="#4ade80"/>
+                    <path d="M0,205 Q200,198 400,205" fill="none" stroke="#22c55e" stroke-width="4"/>
+
+                    <!-- Árbol a la derecha (Meta de la Misión 2) -->
+                    <g id="meadowTree" transform="translate(325, 115)">
+                        <rect x="16" y="55" width="14" height="48" rx="4" fill="#854d0e"/>
+                        <circle cx="23" cy="42" r="28" fill="#16a34a"/>
+                        <circle cx="10" cy="50" r="20" fill="#22c55e"/>
+                        <circle cx="36" cy="50" r="20" fill="#15803d"/>
+                        <!-- Manzanas rojas -->
+                        <circle cx="18" cy="36" r="4" fill="#ef4444"/>
+                        <circle cx="30" cy="45" r="4" fill="#ef4444"/>
+                    </g>
+
+                    <!-- Juncos y hierba izquierda (como en la imagen de Scratch) -->
+                    <g stroke="#15803d" stroke-width="3" fill="none" stroke-linecap="round">
+                        <path d="M25,260 Q35,190 55,145"/>
+                        <path d="M35,265 Q50,205 72,165"/>
+                        <path d="M18,265 Q12,215 24,180"/>
+                    </g>
+                    <ellipse cx="56" cy="142" rx="5" ry="12" transform="rotate(22 56 142)" fill="#166534"/>
+                    <ellipse cx="73" cy="162" rx="5" ry="12" transform="rotate(28 73 162)" fill="#166534"/>
+
+                    <!-- Mata de césped frontal -->
+                    <path d="M15,270 L20,252 L26,268 L33,248 L40,269 L47,254 L52,270 Z" fill="#16a34a"/>
+                    <path d="M260,275 L265,260 L271,274 L277,258 L283,275 Z" fill="#16a34a"/>
+                </svg>
+
+                <!-- Escenario 2: Espacio Estelar -->
+                <svg id="bg-space" viewBox="0 0 400 300" class="hidden w-full h-full object-cover">
+                    <rect width="400" height="300" fill="#0f172a"/>
+                    <!-- Estrellas -->
+                    <g fill="#fef08a">
+                        <circle cx="40" cy="35" r="2"/><circle cx="110" cy="60" r="2.5"/><circle cx="190" cy="25" r="1.8"/>
+                        <circle cx="270" cy="50" r="2.2"/><circle cx="350" cy="30" r="2.5"/><circle cx="75" cy="120" r="1.5"/>
+                        <circle cx="310" cy="115" r="2"/><circle cx="220" cy="95" r="1.8"/><circle cx="145" cy="145" r="2"/>
+                    </g>
+                    <!-- Planeta con anillo -->
+                    <g transform="translate(310, 65)">
+                        <circle cx="0" cy="0" r="24" fill="#f97316"/>
+                        <ellipse cx="0" cy="0" rx="38" ry="8" transform="rotate(-20)" fill="none" stroke="#fdba74" stroke-width="4"/>
+                    </g>
+                    <!-- Superficie lunar -->
+                    <path d="M0,225 Q200,195 400,225 L400,300 L0,300 Z" fill="#475569"/>
+                    <ellipse cx="90" cy="255" rx="22" ry="7" fill="#334155"/>
+                    <ellipse cx="290" cy="250" rx="28" ry="9" fill="#334155"/>
+                    <ellipse cx="195" cy="272" rx="16" ry="5" fill="#334155"/>
+                </svg>
+
+                <!-- Escenario 3: Aula Mágica -->
+                <svg id="bg-classroom" viewBox="0 0 400 300" class="hidden w-full h-full object-cover">
+                    <rect width="400" height="300" fill="#fef3c7"/>
+                    <!-- Pizarra verde -->
+                    <rect x="75" y="35" width="250" height="125" rx="8" fill="#14532d" stroke="#92400e" stroke-width="8"/>
+                    <text x="200" y="85" text-anchor="middle" fill="#ffffff" font-family="Fredoka, sans-serif" font-size="18" font-weight="bold">¡HOLA PROGRAMADORES!</text>
+                    <text x="200" y="115" text-anchor="middle" fill="#86efac" font-family="Nunito, sans-serif" font-size="14" font-weight="bold">2 + 2 = 4   |   A B C</text>
+                    <!-- Piso de madera -->
+                    <rect x="0" y="210" width="400" height="90" fill="#d97706"/>
+                    <line x1="0" y1="240" x2="400" y2="240" stroke="#b45309" stroke-width="2"/>
+                    <line x1="0" y1="270" x2="400" y2="270" stroke="#b45309" stroke-width="2"/>
+                </svg>
+
+                <!-- CONTENEDOR DEL PERSONAJE (SPRITE) -->
+                <div id="spriteWrapper" onclick="triggerSpriteClick()" 
+                     style="left: 50%; top: 68%; transform: translate(-50%, -50%) scale(1);"
+                     class="absolute cursor-pointer transition-all duration-300 ease-out z-10 select-none">
+                    
+                    <!-- Globo de texto ("Decir ¡Hola!") -->
+                    <div id="speechBubble" class="hidden speech-bubble -top-14 left-6">
+                        ¡Hola!
+                    </div>
+
+                    <!-- Personaje 1: Gatito Explorador -->
+                    <div id="sprite-cat" class="w-24 h-24">
+                        <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                            <!-- Cola -->
+                            <path id="catTail" d="M 32 82 Q 10 72 15 52" fill="none" stroke="#ff9f1c" stroke-width="9" stroke-linecap="round"/>
+                            <path d="M 15 52 Q 14 47 18 45" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+                            <!-- Patitas -->
+                            <ellipse cx="48" cy="104" rx="10" ry="7" fill="#ff9f1c" stroke="#334155" stroke-width="2.5"/>
+                            <ellipse cx="74" cy="104" rx="10" ry="7" fill="#ff9f1c" stroke="#334155" stroke-width="2.5"/>
+                            <!-- Cuerpo -->
+                            <ellipse cx="60" cy="84" rx="22" ry="22" fill="#ff9f1c" stroke="#334155" stroke-width="2.5"/>
+                            <ellipse cx="64" cy="85" rx="12" ry="15" fill="#ffffff"/>
+                            <!-- Brazos -->
+                            <path d="M 42 76 Q 28 84 36 92" fill="none" stroke="#ff9f1c" stroke-width="8" stroke-linecap="round"/>
+                            <path d="M 78 76 Q 92 84 84 92" fill="none" stroke="#ff9f1c" stroke-width="8" stroke-linecap="round"/>
+                            <!-- Orejas -->
+                            <polygon points="30,45 36,14 54,32" fill="#ff9f1c" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+                            <polygon points="90,45 84,14 66,32" fill="#ff9f1c" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+                            <!-- Cabeza -->
+                            <ellipse cx="60" cy="50" rx="34" ry="27" fill="#ff9f1c" stroke="#334155" stroke-width="2.5"/>
+                            <ellipse cx="62" cy="57" rx="24" ry="16" fill="#ffffff"/>
+                            <!-- Ojos -->
+                            <circle cx="49" cy="43" r="6.5" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+                            <circle cx="74" cy="43" r="6.5" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+                            <circle cx="51" cy="43" r="3" fill="#1e293b"/>
+                            <circle cx="76" cy="43" r="3" fill="#1e293b"/>
+                            <!-- Nariz y Sonrisa -->
+                            <polygon points="59,52 66,52 62.5,57" fill="#78350f"/>
+                            <path id="catMouth" d="M 52 60 Q 62 70 73 60" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+                            <!-- Bigotes -->
+                            <line x1="22" y1="50" x2="36" y2="52" stroke="#334155" stroke-width="2"/>
+                            <line x1="22" y1="58" x2="36" y2="57" stroke="#334155" stroke-width="2"/>
+                            <line x1="86" y1="52" x2="100" y2="50" stroke="#334155" stroke-width="2"/>
+                            <line x1="86" y1="57" x2="100" y2="58" stroke="#334155" stroke-width="2"/>
+                            <!-- Disfraz alternativo (Gorro de fiesta / estrella, oculto por defecto) -->
+                            <g id="catCostumeHat" class="hidden">
+                                <polygon points="48,25 60,2 72,25" fill="#ec4899" stroke="#334155" stroke-width="2"/>
+                                <circle cx="60" cy="2" r="4" fill="#fde047"/>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <!-- Personaje 2: Robot Amigo -->
+                    <div id="sprite-robot" class="hidden w-24 h-24">
+                        <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                            <!-- Antena -->
+                            <line x1="60" y1="12" x2="60" y2="26" stroke="#475569" stroke-width="4"/>
+                            <circle id="robotAntenna" cx="60" cy="10" r="6" fill="#ef4444"/>
+                            <!-- Cabeza -->
+                            <rect x="32" y="26" width="56" height="40" rx="12" fill="#38bdf8" stroke="#1e293b" stroke-width="3"/>
+                            <!-- Pantalla cara -->
+                            <rect x="40" y="34" width="40" height="24" rx="6" fill="#0f172a"/>
+                            <circle cx="50" cy="44" r="4" fill="#4ade80"/>
+                            <circle cx="70" cy="44" r="4" fill="#4ade80"/>
+                            <path d="M 52 52 Q 60 57 68 52" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round"/>
+                            <!-- Cuerpo -->
+                            <rect x="38" y="70" width="44" height="32" rx="8" fill="#94a3b8" stroke="#1e293b" stroke-width="3"/>
+                            <rect x="48" y="78" width="24" height="14" rx="3" fill="#fde047"/>
+                            <!-- Brazos y Ruedas -->
+                            <rect x="22" y="74" width="12" height="22" rx="6" fill="#38bdf8" stroke="#1e293b" stroke-width="2.5"/>
+                            <rect x="86" y="74" width="12" height="22" rx="6" fill="#38bdf8" stroke="#1e293b" stroke-width="2.5"/>
+                            <circle cx="48" cy="106" r="7" fill="#1e293b"/>
+                            <circle cx="72" cy="106" r="7" fill="#1e293b"/>
+                        </svg>
+                    </div>
+
+                    <!-- Personaje 3: Dino Curioso -->
+                    <div id="sprite-dino" class="hidden w-24 h-24">
+                        <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                            <!-- Cola y cuerpo -->
+                            <path d="M 22 86 Q 38 92 48 80 L 48 96 Q 28 98 22 86 Z" fill="#10b981" stroke="#064e3b" stroke-width="2.5"/>
+                            <ellipse cx="62" cy="78" rx="22" ry="24" fill="#10b981" stroke="#064e3b" stroke-width="2.5"/>
+                            <ellipse cx="67" cy="80" rx="13" ry="16" fill="#a7f3d0"/>
+                            <!-- Cabeza -->
+                            <ellipse cx="68" cy="44" rx="24" ry="20" fill="#10b981" stroke="#064e3b" stroke-width="2.5"/>
+                            <!-- Crestas -->
+                            <polygon points="44,36 35,40 44,46" fill="#f59e0b"/>
+                            <polygon points="42,50 33,55 42,60" fill="#f59e0b"/>
+                            <!-- Ojo y sonrisa -->
+                            <circle cx="75" cy="40" r="5" fill="#ffffff" stroke="#064e3b" stroke-width="2"/>
+                            <circle cx="76" cy="40" r="2.5" fill="#064e3b"/>
+                            <path d="M 66 52 Q 76 58 86 50" fill="none" stroke="#064e3b" stroke-width="2.5" stroke-linecap="round"/>
+                            <!-- Patitas -->
+                            <rect x="48" y="98" width="10" height="10" rx="4" fill="#10b981" stroke="#064e3b" stroke-width="2.5"/>
+                            <rect x="66" y="98" width="10" height="10" rx="4" fill="#10b981" stroke="#064e3b" stroke-width="2.5"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SELECTOR INFERIOR DE PERSONAJES Y ESCENARIOS -->
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <!-- Selector de Personajes -->
+                <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+                    <span class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">🐾 Personaje</span>
+                    <div class="flex gap-1.5">
+                        <button onclick="selectSprite('cat')" id="btn-sprite-cat" 
+                            class="flex-1 py-1.5 rounded-xl border-2 border-blue-500 bg-blue-50 text-center text-lg shadow-xs transition" title="Gatito">
+                            🐱
+                        </button>
+                        <button onclick="selectSprite('robot')" id="btn-sprite-robot" 
+                            class="flex-1 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-100 text-center text-lg transition" title="Robot">
+                            🤖
+                        </button>
+                        <button onclick="selectSprite('dino')" id="btn-sprite-dino" 
+                            class="flex-1 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-100 text-center text-lg transition" title="Dinosaurio">
+                            🦖
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Selector de Escenarios -->
+                <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+                    <span class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">🖼️ Escenario</span>
+                    <div class="flex gap-1.5">
+                        <button onclick="selectBackdrop('meadow')" id="btn-bg-meadow" 
+                            class="flex-1 py-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-center text-lg shadow-xs transition" title="Pradera">
+                            🌳
+                        </button>
+                        <button onclick="selectBackdrop('space')" id="btn-bg-space" 
+                            class="flex-1 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-100 text-center text-lg transition" title="Espacio">
+                            🚀
+                        </button>
+                        <button onclick="selectBackdrop('classroom')" id="btn-bg-classroom" 
+                            class="flex-1 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-100 text-center text-lg transition" title="Aula">
+                            🏫
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             PANEL 2 (CENTRO): PALETA DE BLOQUES DIDÁCTICOS (4 COLUMNAS)
+             ========================================================= -->
+        <section class="lg:col-span-4 flex flex-col bg-white rounded-3xl shadow-md border-2 border-slate-200 overflow-hidden">
+            <div class="bg-slate-100 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                <h2 class="font-display font-bold text-slate-700 text-base sm:text-lg flex items-center gap-2">
+                    <span>🧩</span> Bloques Didácticos
+                </h2>
+                <span class="text-xs font-bold text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200">
+                    Toca para añadir
+                </span>
+            </div>
+
+            <!-- Pestañas de Categorías estilo Scratch -->
+            <div class="grid grid-cols-5 gap-1 p-2 bg-slate-50 border-b border-slate-200 text-center">
+                <button onclick="filterCategory('all')" id="tab-all"
+                    class="py-1.5 px-1 rounded-xl text-xs font-extrabold bg-slate-800 text-white shadow-xs transition">
+                    Todos
+                </button>
+                <button onclick="filterCategory('events')" id="tab-events"
+                    class="py-1.5 px-1 rounded-xl text-xs font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition flex flex-col items-center">
+                    <span class="w-3 h-3 rounded-full bg-[#ffab19] mb-0.5"></span>
+                    Eventos
+                </button>
+                <button onclick="filterCategory('motion')" id="tab-motion"
+                    class="py-1.5 px-1 rounded-xl text-xs font-extrabold bg-blue-100 text-blue-800 hover:bg-blue-200 transition flex flex-col items-center">
+                    <span class="w-3 h-3 rounded-full bg-[#4c97ff] mb-0.5"></span>
+                    Mover
+                </button>
+                <button onclick="filterCategory('looks')" id="tab-looks"
+                    class="py-1.5 px-1 rounded-xl text-xs font-extrabold bg-purple-100 text-purple-800 hover:bg-purple-200 transition flex flex-col items-center">
+                    <span class="w-3 h-3 rounded-full bg-[#9966ff] mb-0.5"></span>
+                    Aspecto
+                </button>
+                <button onclick="filterCategory('control')" id="tab-control"
+                    class="py-1.5 px-1 rounded-xl text-xs font-extrabold bg-yellow-100 text-yellow-800 hover:bg-yellow-200 transition flex flex-col items-center">
+                    <span class="w-3 h-3 rounded-full bg-[#ffbf00] mb-0.5"></span>
+                    Control
+                </button>
+            </div>
+
+            <!-- Lista de Bloques Disponibles -->
+            <div id="paletteList" class="p-3.5 space-y-2.5 overflow-y-auto max-h-[520px] flex-1">
+                
+                <!-- CATEGORÍA: EVENTOS -->
+                <div data-cat="events" class="space-y-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-600">🚩 Eventos (Inicio)</div>
+                    <div onclick="addBlockToWorkspace('event_flag')" class="scratch-block cat-events">
+                        <span>🚩</span> Al hacer clic en Bandera Verde
+                    </div>
+                    <div onclick="addBlockToWorkspace('event_space')" class="scratch-block cat-events">
+                        <span>⌨️</span> Al presionar tecla [Espacio]
+                    </div>
+                </div>
+
+                <!-- CATEGORÍA: MOVIMIENTO -->
+                <div data-cat="motion" class="space-y-2 pt-1">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">🏃 Movimiento</div>
+                    <div onclick="addBlockToWorkspace('move_right')" class="scratch-block cat-motion">
+                        <span>➡️</span> Mover 40 pasos a la derecha
+                    </div>
+                    <div onclick="addBlockToWorkspace('move_left')" class="scratch-block cat-motion">
+                        <span>⬅️</span> Mover 40 pasos a la izquierda
+                    </div>
+                    <div onclick="addBlockToWorkspace('jump')" class="scratch-block cat-motion">
+                        <span>🦘</span> Dar un salto alto
+                    </div>
+                    <div onclick="addBlockToWorkspace('go_center')" class="scratch-block cat-motion">
+                        <span>🎯</span> Ir al centro (X: 0, Y: 0)
+                    </div>
+                </div>
+
+                <!-- CATEGORÍA: APARIENCIA -->
+                <div data-cat="looks" class="space-y-2 pt-1">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-purple-600">✨ Apariencia</div>
+                    <div onclick="addBlockToWorkspace('say_hello')" class="scratch-block cat-looks">
+                        <span>💬</span> Decir "¡Hola amigos!" por 2 seg
+                    </div>
+                    <div onclick="addBlockToWorkspace('grow')" class="scratch-block cat-looks">
+                        <span>🔍</span> Hacerme más grande (+25%)
+                    </div>
+                    <div onclick="addBlockToWorkspace('shrink')" class="scratch-block cat-looks">
+                        <span>🔎</span> Volver a tamaño normal (100%)
+                    </div>
+                    <div onclick="addBlockToWorkspace('next_costume')" class="scratch-block cat-looks">
+                        <span>🎩</span> Cambiar disfraz / animación
+                    </div>
+                </div>
+
+                <!-- CATEGORÍA: CONTROL Y SONIDO -->
+                <div data-cat="control" class="space-y-2 pt-1">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-600">🔁 Control y Sonido</div>
+                    <div onclick="addBlockToWorkspace('repeat_3')" class="scratch-block cat-control">
+                        <span>🔄</span> Repetir 3 veces el siguiente bloque
+                    </div>
+                    <div onclick="addBlockToWorkspace('wait_half')" class="scratch-block cat-control">
+                        <span>⏳</span> Esperar 0.5 segundos
+                    </div>
+                    <div onclick="addBlockToWorkspace('play_sound')" class="scratch-block cat-sound">
+                        <span>🎵</span> Tocar sonido mágico
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- =========================================================
+             PANEL 3 (DERECHA): ÁREA DE CONSTRUCCIÓN / SCRIPT (4 COLUMNAS)
+             ========================================================= -->
+        <section class="lg:col-span-4 flex flex-col bg-white rounded-3xl shadow-md border-2 border-slate-200 overflow-hidden">
+            <div class="bg-slate-100 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                <h2 class="font-display font-bold text-slate-700 text-base sm:text-lg flex items-center gap-2">
+                    <span>📜</span> Mi Programa (Scripts)
+                </h2>
+                <button onclick="clearWorkspace()" class="text-xs font-extrabold text-rose-600 hover:bg-rose-100 px-2.5 py-1 rounded-xl transition cursor-pointer">
+                    🗑️ Limpiar todo
+                </button>
+            </div>
+
+            <!-- Zona de ensamblaje de bloques -->
+            <div id="workspaceArea" class="workspace-grid flex-1 p-4 overflow-y-auto min-h-[340px] max-h-[540px] relative">
+                <!-- Mensaje guía cuando está vacío -->
+                <div id="emptyWorkspaceHint" class="hidden h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
+                    <div class="text-4xl mb-2">🧩</div>
+                    <p class="font-display font-bold text-slate-500 text-base">Tu área de trabajo está vacía</p>
+                    <p class="text-xs mt-1 max-w-xs">Haz clic en los bloques del panel central para encajarlos aquí como un rompecabezas.</p>
+                </div>
+
+                <!-- Lista dinámica de bloques encajados -->
+                <div id="scriptContainer" class="flex flex-col"></div>
+            </div>
+
+            <!-- Barra inferior con consejo rápido de teclado -->
+            <div class="bg-slate-50 px-4 py-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 font-bold">
+                <span>💡 Tip: Usa ▲ ▼ para reordenar bloques</span>
+                <span id="blockCountBadge" class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">0 bloques</span>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- CANVAS DE CONFETI PARA CELEBRACIONES -->
+    <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <script>
+        /* =========================================================================
+           1. DEFINICIÓN DE BLOQUES Y ESTADO GLOBAL DE LA APLICACIÓN
+           ========================================================================= */
+        const BLOCK_DEFINITIONS = {
+            event_flag:   { label: 'Al hacer clic en Bandera Verde', icon: '🚩', cat: 'cat-events', isHat: true },
+            event_space:  { label: 'Al presionar tecla [Espacio]',   icon: '⌨️', cat: 'cat-events', isHat: true },
+            move_right:   { label: 'Mover 40 pasos a la derecha',    icon: '➡️', cat: 'cat-motion' },
+            move_left:    { label: 'Mover 40 pasos a la izquierda',  icon: '⬅️', cat: 'cat-motion' },
+            jump:         { label: 'Dar un salto alto',              icon: '🦘', cat: 'cat-motion' },
+            go_center:    { label: 'Ir al centro (X: 0, Y: 0)',      icon: '🎯', cat: 'cat-motion' },
+            say_hello:    { label: 'Decir "¡Hola amigos!" por 2 seg',icon: '💬', cat: 'cat-looks' },
+            grow:         { label: 'Hacerme más grande (+25%)',      icon: '🔍', cat: 'cat-looks' },
+            shrink:       { label: 'Volver a tamaño normal (100%)',  icon: '🔎', cat: 'cat-looks' },
+            next_costume: { label: 'Cambiar disfraz / animación',    icon: '🎩', cat: 'cat-looks' },
+            repeat_3:     { label: 'Repetir 3 veces el siguiente bloque', icon: '🔄', cat: 'cat-control' },
+            wait_half:    { label: 'Esperar 0.5 segundos',           icon: '⏳', cat: 'cat-control' },
+            play_sound:   { label: 'Tocar sonido mágico',            icon: '🎵', cat: 'cat-sound' }
+        };
+
+        // 5 Misiones Didácticas Progresivas para 3.º de Primaria
+        const MISSIONS = {
+            free: {
+                badge: 'Modo Libre',
+                title: 'Modo Libre',
+                description: '¡Explora todos los bloques! Crea tu propia historia o juego y pulsa la bandera verde 🚩.',
+                hint: 'Combina bloques de movimiento, apariencia y sonido para ver qué hace tu personaje.'
+            },
+            1: {
+                badge: 'Misión 1 de 5',
+                title: 'El Saludo Explorador',
+                description: 'Haz que tu personaje diga "¡Hola amigos!" y luego camine hacia la derecha cuando pulses 🚩.',
+                hint: 'Usa los bloques: [Al hacer clic en Bandera Verde] + [Decir "¡Hola amigos!"] + [Mover 40 pasos a la derecha].',
+                validate: (stats) => stats.hasFlag && stats.saidHello && stats.movedRight >= 1
+            },
+            2: {
+                badge: 'Misión 2 de 5',
+                title: 'Paseo hasta el Árbol',
+                description: '¡El gatito quiere manzanas! Haz que camine hacia la derecha al menos 3 veces para llegar cerca del árbol.',
+                hint: 'Pon el bloque [Mover 40 pasos a la derecha] 3 veces (o usa [Repetir 3 veces] antes de moverte).',
+                validate: (stats) => stats.posX >= 100
+            },
+            3: {
+                badge: 'Misión 3 de 5',
+                title: '¡Salto Gigante!',
+                description: 'Haz que tu personaje dé un salto alto, crezca de tamaño (+25%) y toque un sonido mágico.',
+                hint: 'Une [Dar un salto alto], [Hacerme más grande (+25%)] y [Tocar sonido mágico].',
+                validate: (stats) => stats.jumped >= 1 && stats.grew >= 1 && stats.playedSound >= 1
+            },
+            4: {
+                badge: 'Misión 4 de 5',
+                title: 'Danza con Repeticiones',
+                description: 'Usa el bloque amarillo [Repetir 3 veces] junto con [Cambiar disfraz / animación] para hacer un baile.',
+                hint: 'Coloca [Repetir 3 veces el siguiente bloque] y justo debajo pon [Cambiar disfraz / animación].',
+                validate: (stats) => stats.usedRepeat && stats.changedCostume >= 3
+            },
+            5: {
+                badge: 'Misión 5 de 5',
+                title: 'Gran Show Mágico',
+                description: '¡Reto final! Haz que tu personaje salude, salte, cambie de disfraz y toque música mágica en un mismo programa.',
+                hint: 'Crea una secuencia completa con saludo, salto, cambio de disfraz y sonido mágico, y ejecútala.',
+                validate: (stats) => stats.saidHello && stats.jumped >= 1 && stats.changedCostume >= 1 && stats.playedSound >= 1
+            }
+        };
+
+        // Estado del programa y del personaje
+        let workspaceBlocks = [
+            { id: 'b1', type: 'event_flag' },
+            { id: 'b2', type: 'say_hello' },
+            { id: 'b3', type: 'move_right' }
+        ];
+
+        let spriteState = {
+            x: 0,           // Coordenada Scratch (-160 a 160)
+            y: 0,           // Coordenada Scratch (-90 a 90)
+            scale: 1,       // Escala visual
+            costume: 0,     // Disfraz alterno
+            spriteType: 'cat',
+            backdrop: 'meadow'
+        };
+
+        let isRunning = false;
+        let currentMission = 'free';
+        let completedMissions = new Set();
+        let studentName = '';
+        let audioCtx = null;
+
+        /* =========================================================================
+           2. SINTETIZADOR DE SONIDOS (WEB AUDIO API - SIN ARCHIVOS EXTERNOS)
+           ========================================================================= */
+        function playTone(type) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'pop') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
+                } else if (type === 'jump') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(620, now + 0.22);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.23);
+                    osc.start(now);
+                    osc.stop(now + 0.24);
+                } else if (type === 'magic') {
+                    // Arpegio mágico ascendente
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'sine';
+                        o.frequency.setValueAtTime(freq, now + idx * 0.09);
+                        g.gain.setValueAtTime(0.16, now + idx * 0.09);
+                        g.gain.exponentialRampToValueAtTime(0.005, now + idx * 0.09 + 0.25);
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.start(now + idx * 0.09);
+                        o.stop(now + idx * 0.09 + 0.26);
+                    });
+                } else if (type === 'victory') {
+                    const fanfare = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                    fanfare.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(freq, now + idx * 0.11);
+                        g.gain.setValueAtTime(0.2, now + idx * 0.11);
+                        g.gain.exponentialRampToValueAtTime(0.005, now + idx * 0.11 + 0.3);
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.start(now + idx * 0.11);
+                        o.stop(now + idx * 0.11 + 0.31);
+                    });
+                }
+            } catch (e) {
+                console.warn('Audio no disponible:', e);
+            }
+        }
+
+        /* =========================================================================
+           3. GESTIÓN DEL ÁREA DE CONSTRUCCIÓN (SCRIPTS)
+           ========================================================================= */
+        function renderWorkspace() {
+            const container = document.getElementById('scriptContainer');
+            const emptyHint = document.getElementById('emptyWorkspaceHint');
+            const countBadge = document.getElementById('blockCountBadge');
+
+            container.innerHTML = '';
+            countBadge.textContent = `${workspaceBlocks.length} ${workspaceBlocks.length === 1 ? 'bloque' : 'bloques'}`;
+
+            if (workspaceBlocks.length === 0) {
+                emptyHint.classList.remove('hidden');
+                return;
+            }
+            emptyHint.classList.add('hidden');
+
+            workspaceBlocks.forEach((block, index) => {
+                const def = BLOCK_DEFINITIONS[block.type];
+                if (!def) return;
+
+                const el = document.createElement('div');
+                el.id = `dom-block-${block.id}`;
+                el.className = `scratch-block workspace-block ${def.cat} ${def.isHat ? 'hat-block mt-2' : ''} justify-between group`;
+
+                // Si el bloque anterior es "repeat_3", darle sangría visual para enseñar bucles
+                const prevBlock = workspaceBlocks[index - 1];
+                if (prevBlock && prevBlock.type === 'repeat_3' && !def.isHat) {
+                    el.style.marginLeft = '22px';
+                    el.style.borderLeft = '6px solid #ffbf00';
+                }
+
+                el.innerHTML = `
+                    <div class="flex items-center gap-2 pr-2">
+                        <span class="text-base">${def.icon}</span>
+                        <span class="leading-tight">${def.label}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="moveBlock(${index}, -1)" title="Subir bloque" 
+                            class="w-6 h-6 rounded-md bg-black/15 hover:bg-black/30 text-white text-xs flex items-center justify-center ${index === 0 ? 'opacity-30 pointer-events-none' : ''}">
+                            ▲
+                        </button>
+                        <button onclick="moveBlock(${index}, 1)" title="Bajar bloque" 
+                            class="w-6 h-6 rounded-md bg-black/15 hover:bg-black/30 text-white text-xs flex items-center justify-center ${index === workspaceBlocks.length - 1 ? 'opacity-30 pointer-events-none' : ''}">
+                            ▼
+                        </button>
+                        <button onclick="removeBlock(${index})" title="Eliminar bloque" 
+                            class="w-6 h-6 rounded-md bg-rose-500/80 hover:bg-rose-600 text-white font-extrabold text-sm flex items-center justify-center ml-0.5">
+                            ×
+                        </button>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function addBlockToWorkspace(type) {
+            if (isRunning) stopProgram(false);
+            playTone('pop');
+
+            // Si el área está vacía y el niño elige un bloque de acción, sugerir automáticamente Bandera Verde al inicio
+            if (workspaceBlocks.length === 0 && !BLOCK_DEFINITIONS[type].isHat) {
+                workspaceBlocks.push({ id: 'b_' + Date.now() + '_hat', type: 'event_flag' });
+            }
+
+            workspaceBlocks.push({
+                id: 'b_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                type: type
+            });
+            renderWorkspace();
+        }
+
+        function removeBlock(index) {
+            if (isRunning) stopProgram(false);
+            playTone('pop');
+            workspaceBlocks.splice(index, 1);
+            renderWorkspace();
+        }
+
+        function moveBlock(index, direction) {
+            if (isRunning) stopProgram(false);
+            const newIndex = index + direction;
+            if (newIndex < 0 || newIndex >= workspaceBlocks.length) return;
+            playTone('pop');
+            const temp = workspaceBlocks[index];
+            workspaceBlocks[index] = workspaceBlocks[newIndex];
+            workspaceBlocks[newIndex] = temp;
+            renderWorkspace();
+        }
+
+        function clearWorkspace() {
+            if (isRunning) stopProgram(true);
+            playTone('pop');
+            workspaceBlocks = [];
+            renderWorkspace();
+        }
+
+        function filterCategory(cat) {
+            const groups = document.querySelectorAll('#paletteList > div');
+            groups.forEach(group => {
+                if (cat === 'all' || group.dataset.cat === cat) {
+                    group.classList.remove('hidden');
+                } else {
+                    group.classList.add('hidden');
+                }
+            });
+
+            // Actualizar estilos de pestañas
+            ['all', 'events', 'motion', 'looks', 'control'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === cat) {
+                    btn.classList.add('ring-2', 'ring-slate-700', 'scale-105');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-slate-700', 'scale-105');
+                }
+            });
+        }
+
+        /* =========================================================================
+           4. CONTROL VISUAL DEL PERSONAJE Y ESCENARIO
+           ========================================================================= */
+        function updateSpriteTransform() {
+            const wrapper = document.getElementById('spriteWrapper');
+            // Convertir coordenadas Scratch (-160..160, -90..90) a porcentajes del escenario
+            const leftPercent = 50 + (spriteState.x / 160) * 38;
+            const topPercent = 68 - (spriteState.y / 90) * 35;
+
+            wrapper.style.left = `${Math.max(12, Math.min(88, leftPercent))}%`;
+            wrapper.style.top = `${Math.max(18, Math.min(82, topPercent))}%`;
+            wrapper.style.transform = `translate(-50%, -50%) scale(${spriteState.scale})`;
+
+            document.getElementById('coordX').textContent = Math.round(spriteState.x);
+            document.getElementById('coordY').textContent = Math.round(spriteState.y);
+        }
+
+        function showSpeechBubble(text) {
+            const bubble = document.getElementById('speechBubble');
+            bubble.textContent = text;
+            bubble.classList.remove('hidden');
+        }
+
+        function hideSpeechBubble() {
+            document.getElementById('speechBubble').classList.add('hidden');
+        }
+
+        function toggleCostumeVisual() {
+            spriteState.costume = (spriteState.costume + 1) % 2;
+            const isAlt = spriteState.costume === 1;
+
+            // Gatito: gorro de fiesta y cola elevada
+            const hat = document.getElementById('catCostumeHat');
+            if (hat) hat.classList.toggle('hidden', !isAlt);
+
+            // Robot: antena verde brillante
+            const antenna = document.getElementById('robotAntenna');
+            if (antenna) antenna.setAttribute('fill', isAlt ? '#4ade80' : '#ef4444');
+
+            // Efecto de giro divertido
+            const activeSprite = document.getElementById(`sprite-${spriteState.spriteType}`);
+            if (activeSprite) {
+                activeSprite.style.transform = isAlt ? 'rotate(10deg) scale(1.06)' : 'rotate(0deg) scale(1)';
+            }
+        }
+
+        function selectSprite(type) {
+            spriteState.spriteType = type;
+            ['cat', 'robot', 'dino'].forEach(s => {
+                document.getElementById(`sprite-${s}`).classList.toggle('hidden', s !== type);
+                const btn = document.getElementById(`btn-sprite-${s}`);
+                if (s === type) {
+                    btn.className = 'flex-1 py-1.5 rounded-xl border-2 border-blue-500 bg-blue-50 text-center text-lg shadow-xs transition';
+                } else {
+                    btn.className = 'flex-1 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-100 text-center text-lg transition';
+                }
+            });
+            playTone('pop');
+        }
+
+        function selectBackdrop(bg) {
+            spriteState.backdrop = bg;
+            ['meadow', 'space', 'classroom'].forEach(b => {
+                document.getElementById(`bg-${b}`).classList.toggle('hidden', b !== bg);
+                const btn = document.getElementById(`btn-bg-${b}`);
+                if (b === bg) {
+                    btn.className = 'flex-1 py-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-center text-lg shadow-xs transition';
+                } else {
+                    btn.className = 'flex-1 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-100 text-center text-lg transition';
+                }
+            });
+            playTone('pop');
+        }
+
+        /* =========================================================================
+           5. MOTOR DE EJECUCIÓN DE BLOQUES Y VALIDACIÓN DE MISIONES
+           ========================================================================= */
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        async function runProgram(triggerType = 'flag') {
+            if (isRunning) return;
+            if (workspaceBlocks.length === 0) return;
+
+            // Verificar si hay un bloque de evento compatible
+            const hasFlag = workspaceBlocks.some(b => b.type === 'event_flag');
+            const hasSpace = workspaceBlocks.some(b => b.type === 'event_space');
+
+            if (triggerType === 'space' && !hasSpace) return;
+            if (triggerType === 'flag' && !hasFlag && hasSpace) {
+                showSpeechBubble('¡Pulsa la tecla ESPACIO!');
+                setTimeout(hideSpeechBubble, 2000);
+                return;
+            }
+
+            // Reiniciar posición inicial antes de ejecutar
+            spriteState.x = 0;
+            spriteState.y = 0;
+            spriteState.scale = 1;
+            updateSpriteTransform();
+            hideSpeechBubble();
+
+            isRunning = true;
+
+            // Estadísticas de ejecución para validar misiones didácticas
+            const stats = {
+                hasFlag: hasFlag || triggerType === 'flag',
+                movedRight: 0,
+                movedLeft: 0,
+                jumped: 0,
+                saidHello: false,
+                grew: 0,
+                changedCostume: 0,
+                usedRepeat: false,
+                playedSound: 0,
+                posX: 0
+            };
+
+            const spriteEl = document.getElementById(`sprite-${spriteState.spriteType}`);
+
+            for (let i = 0; i < workspaceBlocks.length; i++) {
+                if (!isRunning) break;
+
+                const block = workspaceBlocks[i];
+                const domEl = document.getElementById(`dom-block-${block.id}`);
+                if (domEl) domEl.classList.add('active-executing');
+
+                if (block.type === 'repeat_3') {
+                    stats.usedRepeat = true;
+                    const nextBlock = workspaceBlocks[i + 1];
+                    await sleep(300);
+                    if (nextBlock && !BLOCK_DEFINITIONS[nextBlock.type].isHat) {
+                        const nextDom = document.getElementById(`dom-block-${nextBlock.id}`);
+                        if (nextDom) nextDom.classList.add('active-executing');
+                        for (let r = 0; r < 3; r++) {
+                            if (!isRunning) break;
+                            await executeSingleAction(nextBlock.type, stats, spriteEl);
+                        }
+                        if (nextDom) nextDom.classList.remove('active-executing');
+                        i++; // Saltar el siguiente bloque porque ya se ejecutó 3 veces
+                    }
+                } else {
+                    await executeSingleAction(block.type, stats, spriteEl);
+                }
+
+                if (domEl) domEl.classList.remove('active-executing');
+            }
+
+            stats.posX = spriteState.x;
+            isRunning = false;
+
+            // Comprobar si se completó la misión seleccionada
+            checkMissionCompletion(stats);
+        }
+
+        async function executeSingleAction(type, stats, spriteEl) {
+            switch (type) {
+                case 'event_flag':
+                case 'event_space':
+                    playTone('pop');
+                    await sleep(250);
+                    break;
+
+                case 'move_right':
+                    spriteEl.classList.add('walking-anim');
+                    spriteState.x = Math.min(150, spriteState.x + 40);
+                    updateSpriteTransform();
+                    stats.movedRight++;
+                    await sleep(420);
+                    spriteEl.classList.remove('walking-anim');
+                    break;
+
+                case 'move_left':
+                    spriteEl.classList.add('walking-anim');
+                    spriteState.x = Math.max(-150, spriteState.x - 40);
+                    updateSpriteTransform();
+                    stats.movedLeft++;
+                    await sleep(420);
+                    spriteEl.classList.remove('walking-anim');
+                    break;
+
+                case 'jump':
+                    playTone('jump');
+                    spriteState.y = 65;
+                    updateSpriteTransform();
+                    stats.jumped++;
+                    await sleep(320);
+                    spriteState.y = 0;
+                    updateSpriteTransform();
+                    await sleep(320);
+                    break;
+
+                case 'go_center':
+                    spriteState.x = 0;
+                    spriteState.y = 0;
+                    updateSpriteTransform();
+                    await sleep(350);
+                    break;
+
+                case 'say_hello':
+                    const saludo = studentName ? `¡Hola ${studentName}!` : '¡Hola amigos!';
+                    showSpeechBubble(saludo);
+                    stats.saidHello = true;
+                    await sleep(1400);
+                    hideSpeechBubble();
+                    break;
+
+                case 'grow':
+                    playTone('pop');
+                    spriteState.scale = Math.min(1.75, spriteState.scale + 0.25);
+                    updateSpriteTransform();
+                    stats.grew++;
+                    await sleep(400);
+                    break;
+
+                case 'shrink':
+                    playTone('pop');
+                    spriteState.scale = 1;
+                    updateSpriteTransform();
+                    await sleep(400);
+                    break;
+
+                case 'next_costume':
+                    playTone('pop');
+                    toggleCostumeVisual();
+                    stats.changedCostume++;
+                    await sleep(420);
+                    break;
+
+                case 'wait_half':
+                    await sleep(500);
+                    break;
+
+                case 'play_sound':
+                    playTone('magic');
+                    stats.playedSound++;
+                    await sleep(550);
+                    break;
+            }
+        }
+
+        function stopProgram(resetPosition = true) {
+            isRunning = false;
+            document.querySelectorAll('.active-executing').forEach(el => el.classList.remove('active-executing'));
+            hideSpeechBubble();
+            if (resetPosition) {
+                spriteState.x = 0;
+                spriteState.y = 0;
+                spriteState.scale = 1;
+                updateSpriteTransform();
+            }
+        }
+
+        function triggerSpriteClick() {
+            playTone('magic');
+            showSpeechBubble(studentName ? `¡Vamos ${studentName}!` : '¡Pulsa la bandera 🚩!');
+            setTimeout(hideSpeechBubble, 1600);
+        }
+
+        // Escuchar tecla Espacio para el bloque "Al presionar tecla [Espacio]"
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') {
+                e.preventDefault();
+                runProgram('space');
+            }
+        });
+
+        /* =========================================================================
+           6. SISTEMA DE MISIONES DIDÁCTICAS Y CELEBRACIÓN CON CONFETI
+           ========================================================================= */
+        function selectMission(missionId) {
+            currentMission = missionId;
+            const m = MISSIONS[missionId];
+            document.getElementById('missionBadge').textContent = m.badge;
+            document.getElementById('missionDescription').textContent = m.description;
+            document.getElementById('missionHintText').textContent = m.hint;
+            document.getElementById('missionHintBox').classList.add('hidden');
+
+            const hintBtn = document.getElementById('hintBtn');
+            if (missionId === 'free') {
+                hintBtn.classList.add('hidden');
+            } else {
+                hintBtn.classList.remove('hidden');
+            }
+
+            stopProgram(true);
+        }
+
+        function toggleHint() {
+            const box = document.getElementById('missionHintBox');
+            box.classList.toggle('hidden');
+        }
+
+        function checkMissionCompletion(stats) {
+            if (currentMission === 'free') return;
+            const mission = MISSIONS[currentMission];
+            if (mission && mission.validate && mission.validate(stats)) {
+                completedMissions.add(String(currentMission));
+                const starEl = document.getElementById(`star-${currentMission}`);
+                if (starEl) starEl.classList.remove('opacity-30');
+
+                playTone('victory');
+                launchConfetti();
+
+                const title = studentName ? `¡Felicidades, ${studentName}!` : '¡Misión Cumplida!';
+                document.getElementById('victoryTitle').textContent = title;
+                document.getElementById('victoryMessage').textContent = `Completaste "${mission.title}". ¡Ya piensas como un gran programador!`;
+
+                const nextBtn = document.getElementById('nextMissionBtn');
+                if (Number(currentMission) >= 5) {
+                    nextBtn.textContent = '🎨 Ir al Modo Libre';
+                } else {
+                    nextBtn.textContent = 'Siguiente Misión ➔';
+                }
+
+                document.getElementById('victoryModal').classList.remove('hidden');
+            }
+        }
+
+        function closeVictoryModal() {
+            document.getElementById('victoryModal').classList.add('hidden');
+        }
+
+        function goToNextMission() {
+            closeVictoryModal();
+            const next = Number(currentMission) < 5 ? String(Number(currentMission) + 1) : 'free';
+            document.getElementById('missionSelect').value = next;
+            selectMission(next);
+            clearWorkspace();
+        }
+
+        /* =========================================================================
+           7. MODAL DE BIENVENIDA Y CONFETI ANIMADO
+           ========================================================================= */
+        function startApp() {
+            const input = document.getElementById('studentNameInput').value.trim();
+            studentName = input;
+            if (studentName) {
+                document.getElementById('studentGreeting').textContent = `👋 ¡Hola, ${studentName}! • 3.º Primaria`;
+            }
+            document.getElementById('welcomeModal').classList.add('hidden');
+            playTone('magic');
+        }
+
+        function openWelcomeModal() {
+            document.getElementById('welcomeModal').classList.remove('hidden');
+        }
+
+        function launchConfetti() {
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#ffab19', '#4c97ff', '#9966ff', '#4ade80', '#f43f5e', '#fde047'];
+            const pieces = Array.from({ length: 90 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                r: Math.random() * 7 + 4,
+                d: Math.random() * 4 + 2,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                tilt: Math.random() * 10 - 5
+            }));
+
+            let frame = 0;
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    p.y += p.d;
+                    p.x += Math.sin(frame * 0.05) * 1.5;
+                });
+                frame++;
+                if (frame < 130) {
+                    requestAnimationFrame(draw);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+            draw();
+        }
+
+        // Inicialización al cargar la página
+        window.onload = function () {
+            renderWorkspace();
+            updateSpriteTransform();
+        };
+    </script>
+</body>
+</html>
